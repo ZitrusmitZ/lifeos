@@ -22,6 +22,8 @@ import {
   ShieldCheck,
   Sprout,
   Target,
+  Wallet,
+  Rocket,
   type LucideIcon,
 } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
@@ -50,6 +52,8 @@ const ICONS: Record<WidgetId, [LucideIcon, string]> = {
   webwerk: [Briefcase, "var(--cat-grades)"],
   restart: [Sprout, "var(--cat-leben)"],
   fhr: [Target, "var(--cat-grades)"],
+  money: [Wallet, "var(--cat-habits)"],
+  career: [Rocket, "var(--cat-school)"],
 };
 
 const MODES: { value: WidgetMode; label: string }[] = [

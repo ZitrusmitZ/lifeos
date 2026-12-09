@@ -12,6 +12,9 @@ import { listGradeCourses, projection } from "@/lib/grades";
 import { listHabits } from "@/lib/habits";
 import { healthSeries, latestHealthDay } from "@/lib/health";
 import { listEvents, restartSummary } from "@/lib/restart";
+import { moneySummary } from "@/lib/money";
+import { careerSummary, listApplications } from "@/lib/career";
+import { listTodos, openTodoCounts } from "@/lib/todos";
 import { addDays, lastDays, today } from "@/lib/time";
 import { load } from "./core";
 import { github } from "./github";
@@ -73,6 +76,14 @@ export const cardWindow = cache(async () => {
 });
 
 export const loadReading = cache(async () => readingStats(db(), await currentDay()));
+
+export const loadMoney = cache(async () => moneySummary(db(), await currentDay()));
+
+export const loadCareer = cache(async () => {
+  const day = await currentDay();
+  const apps = listApplications(db());
+  return { apps, summary: careerSummary(apps, day), todos: listTodos(db()), openTodos: openTodoCounts(db()) };
+});
 
 /** Neustart: Zusammenfassung + letzte Einträge (nur für die eigenen Seiten, nicht fürs Briefing) */
 export const loadRestart = cache(async () => {

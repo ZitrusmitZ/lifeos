@@ -243,6 +243,27 @@ Ohne `OPENROUTER_API_KEY` antwortet `/api/jev` mit 503 (`jev_not_configured`). O
 
 Der Feed kommt vom Agenten (`GET /feed` auf dem Web-Socket): nach einem Update des Agenten (`scripts/install_agent.sh`) ist er da; ohne neuen Agenten antwortet `/api/agent/feed` mit 404.
 
+### Leben-Sync (Laptop → `~/Leben/PLAN.md`)
+
+Fakten wie FHR-Stand, Kontostand und Sparziele, Bewerbungen und Tiluvo-Todos gehören LifeOS. Geändert werden sie in der App oder per MCP. Der Fließtext gehört dem Markdown. `scripts/leben-sync.mjs` holt `GET /api/leben/export` (nur im Tailnet) und ersetzt in `PLAN.md` **nur** den Text zwischen den Markern, die du selbst setzt:
+
+```markdown
+<!-- lifeos:fhr:start -->
+<!-- lifeos:fhr:end -->
+```
+
+Blöcke: `fhr`, `geld`, `praktikum`, `tiluvo`. Der Neustart-Zähler ist nie dabei. Das Skript überspringt die Datei, wenn sie in den letzten 60 s geändert wurde. Es legt vorher `PLAN.md.bak` an, schreibt atomar und lässt die Datei unberührt, wenn sich nichts ändert. `git init ~/Leben` lohnt sich trotzdem.
+
+```bash
+node ~/AIStack/lifeos/scripts/leben-sync.mjs --dry-run     # zeigt nur, was sich ändern würde
+mkdir -p ~/.config/systemd/user
+cp ~/AIStack/lifeos/deploy/laptop/leben-sync.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now leben-sync.timer
+systemctl --user list-timers leben-sync.timer
+```
+
+Optional: `LIFEOS_URL` (Standard `https://home.taila65db2.ts.net`) und `LEBEN_PLAN` (Standard `~/Leben/PLAN.md`) als Umgebung in der Service-Datei.
+
 ## 10. Obscura (Webseiten lesen und Websuche für den Agenten)
 
 Der Agent liest öffentliche Webseiten und sucht im Netz mit [Obscura](https://github.com/h4ckf0r0day/obscura) – einem Headless-Browser in Rust (V8, ~30 MB RAM, kein Chrome). Erkannt ohne Modell: „lies example.com“, „was steht auf heise.de?“, „fass https://… zusammen“ (Seite als Daten an das Modell, Antwort mit Quelle), „such im Netz nach …“, „google …“. Interne Adressen (LAN, Tailnet `*.ts.net`, `localhost`, private IPs) werden vorher abgelehnt; Obscura sperrt sie zusätzlich selbst.

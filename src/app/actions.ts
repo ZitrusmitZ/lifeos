@@ -45,6 +45,10 @@ import { cancelFocus, finishFocus, knownSubjects, startFocus, updateFocus } from
 import { EVENT_KINDS, logRestartEvent, restartRun, setupRun } from "@/lib/restart";
 import { AREAS } from "@/lib/fhr";
 import { setCourseFhr } from "@/lib/fhr-store";
+import { archiveGoal, bookedFromRestart, createGoal, deleteMoneyEntry, logMoney, MONEY_KINDS, parseEuro } from "@/lib/money";
+import { addApplication, APP_STATUSES, nextStatus, SCHULAMT, updateApplication, listApplications } from "@/lib/career";
+import { addTodo, deleteTodo, PROJECTS, setTodoDone } from "@/lib/todos";
+import { restartSummary, getActiveRun } from "@/lib/restart";
 import {
   addGrade,
   addGradeCourse,
@@ -977,4 +981,125 @@ export async function setFhrSemesterAction(first: string) {
   setSetting(db(), "fhr", { firstSemester: z.enum(["Q1", "Q2", "Q3"]).parse(first) });
   revalidatePath("/noten", "layout");
   revalidatePath("/schule");
+}
+
+// ---------- Geld ----------
+
+function moneyChanged() {
+  revalidatePath("/leben", "layout");
+  revalidatePath("/", "layout");
+}
+
+export async function logMoneyAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const kind = z.enum(MONEY_KINDS).safeParse(formData.get("kind"));
+  if (!kind.success) return { ok: false, message: "Art wählen" };
+  const cents = parseEuro(String(formData.get("amount") ?? ""));
+  if (cents === null || Math.abs(cents) > 10_000_000) return { ok: false, message: "Betrag wie 12,50 eingeben" };
+  const goalRaw = String(formData.get("goalId") ?? "");
+  const goalId = goalRaw ? id.parse(Number(goalRaw)) : null;
+  const d = day.safeParse(String(formData.get("day") ?? "") || today(env().APP_TZ));
+  if (!d.success) return { ok: false, message: "Datum ungültig" };
+  try {
+    logMoney(db(), { day: d.data, kind: kind.data, cents, goalId, note: String(formData.get("note") ?? "") });
+  } catch (err) {
+    return { ok: false, message: (err as Error).message };
+  }
+  moneyChanged();
+  return { ok: true, message: "Eingetragen" };
+}
+
+export async function deleteMoneyEntryAction(entryId: number) {
+  deleteMoneyEntry(db(), id.parse(entryId));
+  moneyChanged();
+}
+
+export async function createGoalAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const title = String(formData.get("title") ?? "").trim();
+  if (!title) return { ok: false, message: "Name fehlt" };
+  const target = parseEuro(String(formData.get("target") ?? ""));
+  if (!target || target <= 0) return { ok: false, message: "Zielbetrag wie 600 eingeben" };
+  const due = String(formData.get("dueDay") ?? "");
+  if (due && !day.safeParse(due).success) return { ok: false, message: "Datum ungültig" };
+  const emoji = String(formData.get("emoji") ?? "").trim();
+  createGoal(db(), { title, targetCents: target, dueDay: due || null, emoji: emoji && isSingleEmoji(emoji) ? emoji : "🎯" });
+  moneyChanged();
+  return { ok: true, message: "Ziel angelegt" };
+}
+
+export async function archiveGoalAction(goalId: number) {
+  archiveGoal(db(), id.parse(goalId));
+  moneyChanged();
+}
+
+/** Frei gewordenes Geld aus dem Neustart einem Ziel zurücklegen (nur der Teil, der noch nicht gebucht ist). */
+export async function bookRestartSavingsAction(goalId: number): Promise<FormState> {
+  const t = today(env().APP_TZ);
+  const run = getActiveRun(db());
+  if (!run) return { ok: false, message: "Kein laufender Neustart" };
+  const open = restartSummary(db(), t).savedCents - bookedFromRestart(db(), run.startDay);
+  if (open <= 0) return { ok: false, message: "Schon alles gebucht" };
+  logMoney(db(), { day: t, kind: "save", cents: open, goalId: id.parse(goalId), note: "Neustart" });
+  moneyChanged();
+  return { ok: true, message: "Zurückgelegt" };
+}
+
+// ---------- Praktikum & Todos ----------
+
+function careerChanged() {
+  revalidatePath("/leben", "layout");
+  revalidatePath("/", "layout");
+}
+
+export async function addApplicationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const company = String(formData.get("company") ?? "").trim();
+  if (!company) return { ok: false, message: "Firma fehlt" };
+  const next = String(formData.get("nextDay") ?? "");
+  if (next && !day.safeParse(next).success) return { ok: false, message: "Datum ungültig" };
+  addApplication(db(), {
+    company,
+    role: String(formData.get("role") ?? ""),
+    nextStep: String(formData.get("nextStep") ?? ""),
+    nextDay: next || null,
+    url: String(formData.get("url") ?? ""),
+  });
+  careerChanged();
+  return { ok: true, message: "Angelegt" };
+}
+
+export async function advanceApplicationAction(appId: number) {
+  const a = listApplications(db()).find((x) => x.id === id.parse(appId));
+  const next = a ? nextStatus(a.status) : null;
+  if (a && next) updateApplication(db(), a.id, { status: next });
+  careerChanged();
+}
+
+export async function setApplicationAction(appId: number, patch: { status?: string; schulamt?: string; nextStep?: string; nextDay?: string | null }) {
+  updateApplication(db(), id.parse(appId), {
+    status: patch.status === undefined ? undefined : z.enum(APP_STATUSES).parse(patch.status),
+    schulamt: patch.schulamt === undefined ? undefined : z.enum(SCHULAMT).parse(patch.schulamt),
+    nextStep: patch.nextStep === undefined ? undefined : z.string().max(120).parse(patch.nextStep),
+    nextDay: patch.nextDay === undefined ? undefined : patch.nextDay === null || patch.nextDay === "" ? null : day.parse(patch.nextDay),
+  });
+  careerChanged();
+}
+
+export async function addTodoAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const project = z.enum(PROJECTS).safeParse(formData.get("project"));
+  const title = String(formData.get("title") ?? "").trim();
+  if (!project.success || !title) return { ok: false, message: "Titel fehlt" };
+  const due = String(formData.get("dueDay") ?? "");
+  if (due && !day.safeParse(due).success) return { ok: false, message: "Datum ungültig" };
+  addTodo(db(), { project: project.data, title, dueDay: due || null });
+  careerChanged();
+  return { ok: true, message: "" };
+}
+
+export async function toggleTodoAction(todoId: number, done: boolean) {
+  setTodoDone(db(), id.parse(todoId), z.boolean().parse(done));
+  careerChanged();
+}
+
+export async function deleteTodoAction(todoId: number) {
+  deleteTodo(db(), id.parse(todoId));
+  careerChanged();
 }

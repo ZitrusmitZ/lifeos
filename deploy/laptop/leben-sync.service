@@ -1,0 +1,8 @@
+# Laptop (systemd --user): Fakten aus LifeOS in ~/Leben/PLAN.md übernehmen. Siehe docs/SETUP.md, Abschnitt „Leben-Sync“.
+[Unit]
+Description=LifeOS → ~/Leben/PLAN.md
+
+[Service]
+Type=oneshot
+# Pfad zum Repo anpassen
+ExecStart=/usr/bin/env node %h/AIStack/lifeos/scripts/leben-sync.mjs

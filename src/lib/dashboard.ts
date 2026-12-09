@@ -20,6 +20,8 @@ export const WIDGETS = {
   webwerk: "Webwerk",
   restart: "Neustart",
   fhr: "Fachhochschulreife",
+  money: "Geld",
+  career: "Praktikum & Business",
 } as const;
 
 export type WidgetId = keyof typeof WIDGETS;
@@ -51,6 +53,8 @@ export const DEFAULT_LAYOUT: DashboardLayout = [
   // persönlich: nicht ungefragt auf der Startseite, im Editor einschaltbar
   { id: "restart", mode: "hidden" },
   { id: "fhr", mode: "compact" },
+  { id: "money", mode: "compact" },
+  { id: "career", mode: "compact" },
 ];
 
 /** Gespeichertes Layout bereinigen: unbekannte/doppelte Einträge raus, neue Widgets mit Standard hinten an. */

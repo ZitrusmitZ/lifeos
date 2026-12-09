@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { ChevronRight, Heart, Sprout, type LucideIcon } from "lucide-react";
+import { ChevronRight, Heart, Rocket, Sprout, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { SettingsLink } from "@/components/nav";
 import { PageHeader } from "@/components/page-header";
 import { RestartRing } from "@/components/restart/restart-ring";
 import { WidgetSkeleton } from "@/components/widget-card";
-import { currentDay, loadHealth, loadLatestHealthDay, loadRestart, loadSettings } from "@/integrations/loaders";
+import { currentDay, loadCareer, loadHealth, loadLatestHealthDay, loadMoney, loadRestart, loadSettings } from "@/integrations/loaders";
+import { APP_STATUS_LABEL } from "@/lib/career";
+import { euroCents } from "@/lib/money";
 import { daysBetween } from "@/lib/habits";
 import { formatEuroCents } from "@/lib/restart";
 
@@ -45,6 +47,34 @@ async function RestartCard() {
   );
 }
 
+async function MoneyCard() {
+  const m = await loadMoney();
+  const g = m.goals[0];
+  return (
+    <HubCard href="/leben/geld" icon={Wallet} color="var(--cat-habits)" title="Geld">
+      <p className="font-heading text-title2 font-bold tabular-nums">{m.balanceCents === null ? "–" : euroCents(m.balanceCents)}</p>
+      <p className="text-subhead text-muted-foreground">
+        {g ? `${g.emoji} ${g.title}: ${euroCents(g.savedCents)} von ${euroCents(g.targetCents)}${g.monthlyCents ? ` · ${euroCents(g.monthlyCents)}/Monat` : ""}` : "Kontostand und Sparziele"}
+      </p>
+    </HubCard>
+  );
+}
+
+async function CareerCard() {
+  const { summary: s, openTodos } = await loadCareer();
+  return (
+    <HubCard href="/leben/business" icon={Rocket} color="var(--cat-school)" title="Praktikum & Business">
+      <p className="text-subhead">
+        {s.counts.idee} Ideen · {s.counts.beworben} beworben · {s.counts.gespraech} {APP_STATUS_LABEL.gespraech} · {s.counts.zusage} Zusage
+      </p>
+      <p className="text-subhead text-muted-foreground">
+        {s.upcoming[0] ? `Als Nächstes: ${s.upcoming[0].company}` : s.nextMilestone ? `Meilenstein: ${s.nextMilestone.label}` : ""}
+        {` · Todos: Tiluvo ${openTodos.tiluvo}, Webwerk ${openTodos.webwerk}`}
+      </p>
+    </HubCard>
+  );
+}
+
 async function HealthCard() {
   const [{ series }, latest, today, { goals }] = await Promise.all([loadHealth(1), loadLatestHealthDay(), currentDay(), loadSettings()]);
   const age = latest ? daysBetween(latest, today) : null;
@@ -72,6 +102,12 @@ export default function LebenPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Suspense fallback={<WidgetSkeleton lines={4} />}>
           <RestartCard />
+        </Suspense>
+        <Suspense fallback={<WidgetSkeleton lines={3} />}>
+          <MoneyCard />
+        </Suspense>
+        <Suspense fallback={<WidgetSkeleton lines={3} />}>
+          <CareerCard />
         </Suspense>
         <Suspense fallback={<WidgetSkeleton lines={3} />}>
           <HealthCard />

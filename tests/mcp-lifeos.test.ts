@@ -160,3 +160,29 @@ describe("LifeOS-MCP – Fachhochschulreife", () => {
     expect(after.data.courses.find((c) => c.course_id === phys.course_id && c.semester === "Q2")).toMatchObject({ points: 9, source: "official" });
   });
 });
+
+describe("LifeOS-MCP – Geld, Praktikum, Todos", () => {
+  it("legt ein Sparziel an, bucht und liest den Stand", async () => {
+    const goal = await call<{ id: number }>("create_savings_goal", { title: "Testreise", target_eur: 600, due: "2027-03-22", emoji: "✈️" });
+    expect((await call("log_money", { kind: "balance", eur: 330 })).data).toMatchObject({ saved: true });
+    expect((await call("log_money", { kind: "save", eur: 100, goal_id: goal.data.id })).data).toMatchObject({ saved: true });
+    expect((await call("log_money", { kind: "save", eur: 10 })).isError).toBe(true);
+    const { data } = await call<{ balance_eur: number; free_eur: number; goals: { id: number; saved_eur: number }[] }>("get_money");
+    expect(data.balance_eur).toBe(330);
+    expect(data.free_eur).toBe(330 - data.goals.reduce((n, g) => n + g.saved_eur, 0));
+    expect(data.goals.find((g) => g.id === goal.data.id)?.saved_eur).toBe(100);
+  });
+
+  it("Bewerbungen und Todos: anlegen, ändern, abhaken", async () => {
+    const app = await call<{ id: number }>("add_application", { company: "Agentur Test", next_step: "Anrufen", next_day: "2027-01-15" });
+    expect((await call("update_application", { id: app.data.id, status: "beworben", schulamt: "angefragt" })).data).toMatchObject({ saved: true });
+    expect((await call("update_application", { id: 99999, status: "zusage" })).isError).toBe(true);
+    const list = await call<{ counts: Record<string, number>; applications: { id: number; status: string; schulamt: string }[] }>("list_applications");
+    expect(list.data.applications.find((a) => a.id === app.data.id)).toMatchObject({ status: "beworben", schulamt: "angefragt" });
+
+    const todo = await call<{ id: number }>("add_todo", { project: "tiluvo", title: "Testtodo" });
+    expect((await call("set_todo_done", { id: todo.data.id })).data).toMatchObject({ done: true });
+    const todos = await call<{ id: number; done: boolean }[]>("list_todos", { project: "tiluvo" });
+    expect(todos.data.find((t) => t.id === todo.data.id)?.done).toBe(true);
+  });
+});
