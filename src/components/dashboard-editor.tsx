@@ -21,6 +21,7 @@ import {
   NotebookPen,
   ShieldCheck,
   Sprout,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
@@ -48,6 +49,7 @@ const ICONS: Record<WidgetId, [LucideIcon, string]> = {
   cloud: [Cloud, "var(--cat-inbox)"],
   webwerk: [Briefcase, "var(--cat-grades)"],
   restart: [Sprout, "var(--cat-leben)"],
+  fhr: [Target, "var(--cat-grades)"],
 };
 
 const MODES: { value: WidgetMode; label: string }[] = [

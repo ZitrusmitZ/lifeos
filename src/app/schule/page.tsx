@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { WidgetSkeleton } from "@/components/widget-card";
 import { ExamsWidget } from "@/components/widgets/exams-widget";
 import { GradesWidget } from "@/components/widgets/grades-widget";
+import { FhrCard } from "@/components/fhr-card";
 import { SchoolChanges } from "@/components/widgets/school-changes";
 import { SchoolWidget } from "@/components/widgets/school-widget";
 
@@ -37,6 +38,11 @@ export default function SchoolPage() {
           <div id="noten" className="scroll-mt-16 desktop:scroll-mt-20">
             <Suspense fallback={<WidgetSkeleton lines={5} />}>
               <GradesWidget />
+            </Suspense>
+          </div>
+          <div id="fhr" className="scroll-mt-16 desktop:scroll-mt-20">
+            <Suspense fallback={<WidgetSkeleton lines={5} />}>
+              <FhrCard compact />
             </Suspense>
           </div>
         </div>

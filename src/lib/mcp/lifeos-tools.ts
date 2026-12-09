@@ -3,7 +3,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { addCards, createDeck, dayEnd, dueCount, listDecks, newCardsLeft } from "@/lib/flashcards";
-import { addGrade, GRADE_KINDS, listGradeCourses, projection, SEMESTERS, semesterPoints } from "@/lib/grades";
+import { addGrade, GRADE_KINDS, listGradeCourses, projection, SEMESTERS, semesterPoints, setOverride } from "@/lib/grades";
+import { AREAS, assumeKey, type Assume } from "@/lib/fhr";
+import { getFhr, setCourseFhr } from "@/lib/fhr-store";
 import { readingStats } from "@/lib/books";
 import { EVENT_KINDS, listEvents, logRestartEvent, restartSummary } from "@/lib/restart";
 import { listHabits, toggleHabit } from "@/lib/habits";
@@ -30,7 +32,7 @@ export const LIFEOS_SERVER_INFO: McpServerInfo = {
   instructions:
     "Persönliches Dashboard von Luis (Schüler, Oberstufe Brandenburg). Mit `get_overview` starten – das liefert heute offene Habits, " +
     "anstehende Erinnerungen, fällige Karteikarten und Lerneinheiten in einem Aufruf. Zeiten und Tage in Europe/Berlin (YYYY-MM-DD, HH:MM). " +
-    "Noten sind Punkte 0–15 (Qualifikationsphase Q1–Q4). Lesezeit und Serie: `get_reading`. Luis führt nebenbei die Webdesign-Firma Webwerk Barnim: Anfragen, Termine und Rechnungen mit `get_webwerk`. Für Stundenplan und Klausuren den Untis-Server nutzen. Löschen ist hier nicht möglich.",
+    "Noten sind Punkte 0–15 (Qualifikationsphase Q1–Q4). Lesezeit und Serie: `get_reading`. Fachhochschulreife (Abgang nach Q2): `get_fhr`, auch mit Was-wäre-wenn. Luis führt nebenbei die Webdesign-Firma Webwerk Barnim: Anfragen, Termine und Rechnungen mit `get_webwerk`. Für Stundenplan und Klausuren den Untis-Server nutzen. Löschen ist hier nicht möglich.",
 };
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format YYYY-MM-DD");
@@ -211,6 +213,79 @@ export const lifeosTools = [
   }),
 
   // ─── Noten ───────────────────────────────────────────────────────────
+  defineTool({
+    name: "get_fhr",
+    description:
+      "Fachhochschulreife (schulischer Teil, § 32 GOSTV Brandenburg, Abgang nach zwei Halbjahren): angerechnete Kurse, Regeln mit Ampel " +
+      "(LK ≥ 40 doppelt, 9 Kurse ≥ 5 davon 2 LK, 15 Kurse ohne 0 Punkte, Pflichtbereiche, ≥ 95 Punkte), Gesamtpunkte, geschätzte Note und Hebel. " +
+      "Mit `assume` lassen sich Halbjahrespunkte durchspielen (Was-wäre-wenn), ohne etwas zu speichern.",
+    input: z.object({
+      assume: z
+        .array(z.object({ course_id: z.number().int().positive(), semester: z.enum(SEMESTERS), points: z.number().int().min(0).max(15) }))
+        .optional()
+        .describe("Angenommene Halbjahrespunkte, z. B. [{course_id: 5, semester: 'Q2', points: 6}]"),
+    }),
+    annotations: READS,
+    async run({ assume }) {
+      const a: Assume = Object.fromEntries((assume ?? []).map((x) => [assumeKey(x.course_id, x.semester), x.points]));
+      const s = getFhr(db(), a);
+      return {
+        semesters: s.semesters,
+        level: s.level,
+        total: s.total,
+        lk_points_doubled: s.lkPoints,
+        note_estimate: s.note,
+        estimated: s.estimated,
+        assumed: s.assumed,
+        checks: s.checks.map((c) => ({ rule: c.label, ok: c.ok, tight: c.tight, detail: c.detail })),
+        courses: s.results.map((r) => ({
+          course_id: r.courseId,
+          course: r.subject,
+          lk: r.lk,
+          area: r.area,
+          countable: r.countable,
+          semester: r.semester,
+          points: r.points,
+          source: r.source,
+          counted: r.selected,
+        })),
+        levers: s.levers.map((l) => l.text),
+        url: "/noten/fhr",
+      };
+    },
+  }),
+  defineTool({
+    name: "set_course_area",
+    description:
+      "FHR-Fachbereich eines Kurses festlegen (de, ma, fs = Fremdsprache, nw = Naturwissenschaft, gw = Gesellschaftswissenschaft, other) " +
+      "oder `null` für automatisch; `countable: false`, wenn der Kurs nicht angerechnet werden darf.",
+    input: z.object({
+      course_id: z.number().int().positive(),
+      area: z.enum(AREAS).nullable().optional(),
+      countable: z.boolean().optional(),
+    }),
+    annotations: SETS,
+    async run({ course_id, area, countable }) {
+      if (area === undefined && countable === undefined) throw new Error("area oder countable angeben.");
+      if (!setCourseFhr(db(), course_id, { area, countable })) throw new Error(`Kurs ${course_id} gibt es nicht (get_grades listet die Kurse).`);
+      return { course_id, area: area ?? null, countable: countable ?? null, saved: true };
+    },
+  }),
+  defineTool({
+    name: "set_semester_points",
+    description: "Offizielle Halbjahrespunkte (Zeugnis) für einen Kurs eintragen; sie ersetzen die Rechnung aus Einzelnoten. `points: null` nimmt den Eintrag zurück.",
+    input: z.object({
+      course_id: z.number().int().positive(),
+      semester: z.enum(SEMESTERS),
+      points: z.number().int().min(0).max(15).nullable(),
+    }),
+    annotations: SETS,
+    async run({ course_id, semester, points }) {
+      if (!listGradeCourses(db()).some((c) => c.id === course_id)) throw new Error(`Kurs ${course_id} gibt es nicht (get_grades listet die Kurse).`);
+      setOverride(db(), course_id, semester, points);
+      return { course_id, semester, points, saved: true };
+    },
+  }),
   defineTool({
     name: "get_grades",
     description: "Kurse der Qualifikationsphase mit Halbjahrespunkten (Q1–Q4), Zielpunkten und Abitur-Hochrechnung (Block I/II, Durchschnittsnote).",

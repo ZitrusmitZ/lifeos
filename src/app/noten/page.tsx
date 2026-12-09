@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AddCourseForm, GradeCourseCard, SemesterPicker, type CourseView } from "@/components/grades";
+import { FhrCard } from "@/components/fhr-card";
 import { PageHeader } from "@/components/page-header";
 import { WidgetCard, WidgetSkeleton } from "@/components/widget-card";
 import { loadSettings } from "@/integrations/loaders";
@@ -91,6 +92,7 @@ async function GradesContent() {
               </>
             )}
           </WidgetCard>
+          <FhrCard />
         </div>
       </div>
     </>
