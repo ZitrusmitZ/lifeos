@@ -365,6 +365,33 @@ const MIGRATIONS: string[] = [
     pushed_at INTEGER NOT NULL
   );
   `,
+  // Neustart: Tage-Zähler mit Verlauf. Ein „Run“ pro Anlauf; „Neu starten“ schließt ihn und öffnet einen neuen,
+  // die längste Serie bleibt so erhalten. Bewusst neutral benannt (siehe src/lib/restart.ts).
+  `
+  CREATE TABLE restart_runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    start_day   TEXT NOT NULL,
+    end_day     TEXT,
+    daily_cents INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL
+  );
+  CREATE TABLE restart_events (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id    INTEGER NOT NULL REFERENCES restart_runs(id) ON DELETE CASCADE,
+    at        INTEGER NOT NULL,
+    day       TEXT NOT NULL,
+    kind      TEXT NOT NULL,
+    intensity INTEGER,
+    note      TEXT
+  );
+  CREATE INDEX restart_events_day ON restart_events (day);
+  CREATE TABLE restart_pushes (
+    day       TEXT NOT NULL,
+    kind      TEXT NOT NULL,
+    pushed_at INTEGER NOT NULL,
+    PRIMARY KEY (day, kind)
+  );
+  `,
 ];
 
 export type DB = DatabaseSync;

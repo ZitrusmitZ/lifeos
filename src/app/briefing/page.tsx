@@ -18,6 +18,8 @@ import { cardWindow } from "@/integrations/loaders";
 import { dueCount } from "@/lib/flashcards";
 import { env } from "@/lib/env";
 import { listHabits } from "@/lib/habits";
+import { restartSummary } from "@/lib/restart";
+import { getSettings } from "@/lib/settings";
 import { todaysSessions } from "@/lib/study";
 import { formatDayLong, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -216,6 +218,8 @@ async function BriefingContent() {
   await connection();
   const tz = env().APP_TZ;
   const b = await getOrCreateBriefing(db(), new Date(), tz);
+  // „Tag N“ nur hier auf der Seite und nur, wenn eingeschaltet – nie im Briefing-Push
+  const restart = getSettings(db()).restart.inBriefing ? restartSummary(db(), b.day) : null;
   const unconfigured = [b.lessons === null && !b.failed.includes("Stundenplan") ? "Schule" : null, b.events === null && !b.failed.includes("Kalender") ? "Kalender" : null].filter(Boolean);
   return (
     <div className="space-y-6">
@@ -225,6 +229,12 @@ async function BriefingContent() {
         </p>
         <BriefingRefresh />
       </div>
+      {restart?.run && restart.day > 0 ? (
+        <Link href="/leben/neustart" className="block rounded-[14px] bg-card px-4 py-3 text-subhead">
+          🌱 Tag {restart.day}
+          {restart.daysToNext ? <span className="text-muted-foreground"> · Meilenstein in {restart.daysToNext}</span> : null}
+        </Link>
+      ) : null}
       {b.failed.length ? (
         <p role="status" className="rounded-[14px] bg-warning/12 px-4 py-3 text-subhead">
           Gerade nicht erreichbar: {b.failed.join(", ")}. „Neu erstellen“ versucht es noch einmal.

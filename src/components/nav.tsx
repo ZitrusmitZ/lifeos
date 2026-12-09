@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, FolderClosed, GraduationCap, Heart, ListChecks, MessageCircle, Settings, Sun } from "lucide-react";
+import { BookOpen, Compass, FolderClosed, GraduationCap, ListChecks, MessageCircle, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -14,7 +14,7 @@ export const TABS = [
   { href: "/schule", label: "Schule", icon: GraduationCap },
   { href: "/habits", label: "Habits", icon: ListChecks },
   { href: "/lernen", label: "Lernen", icon: BookOpen },
-  { href: "/health", label: "Gesundheit", icon: Heart },
+  { href: "/leben", label: "Leben", icon: Compass },
 ] as const;
 
 const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));

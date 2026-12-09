@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { addCards, createDeck, dayEnd, dueCount, listDecks, newCardsLeft } from "@/lib/flashcards";
 import { addGrade, GRADE_KINDS, listGradeCourses, projection, SEMESTERS, semesterPoints } from "@/lib/grades";
 import { readingStats } from "@/lib/books";
+import { EVENT_KINDS, listEvents, logRestartEvent, restartSummary } from "@/lib/restart";
 import { listHabits, toggleHabit } from "@/lib/habits";
 import { healthSeries, METRIC_KEYS, METRICS, upsertHealth, type HealthValues } from "@/lib/health";
 import { completeReminder, createReminder, listReminders } from "@/lib/one-off-reminders";
@@ -14,7 +15,7 @@ import { nextcloud } from "@/integrations/nextcloud";
 import { pihole } from "@/integrations/pihole";
 import { webwerk } from "@/integrations/webwerk";
 import { todaysSessions, toggleSession } from "@/lib/study";
-import { formatTime, lastDays, today, zonedToEpoch } from "@/lib/time";
+import { addDays, formatTime, lastDays, today, zonedToEpoch } from "@/lib/time";
 import { defineTool, type McpServerInfo, type McpToolAnnotations } from "./server";
 
 /**
@@ -340,6 +341,55 @@ export const lifeosTools = [
       if (!Object.keys(v).length) throw new Error("Mindestens einen Wert angeben (steps, sleep, workout, energy, heart, mood).");
       const d = day ?? todayStr();
       return { day: d, saved: upsertHealth(db(), d, v, "manual") };
+    },
+  }),
+
+  // ─── Neustart (Tage-Zähler) ──────────────────────────────────────────
+  // Bewusst nicht in get_overview: nur auf ausdrückliche Frage. Kein Zurücksetzen per MCP (nur in der App).
+  defineTool({
+    name: "get_restart",
+    description:
+      "Neustart-Zähler (persönliches Vorhaben von Luis): aktueller Tag N, nächster Meilenstein, frei gewordenes Geld, längste Serie, " +
+      "Verlangen-Einträge der letzten 7 Tage und die letzten Einträge. Nur aufrufen, wenn Luis danach fragt; vertraulich behandeln.",
+    input: z.object({}),
+    annotations: READS,
+    async run() {
+      const day = todayStr();
+      const s = restartSummary(db(), day);
+      if (!s.run) return { set_up: false, hint: "Noch kein Startdatum – in LifeOS unter Leben → Neustart festlegen." };
+      return {
+        set_up: true,
+        start_day: s.run.startDay,
+        day: s.day,
+        starts_in_days: s.startsIn,
+        milestone_today: s.milestoneToday,
+        next_milestone: s.nextMilestone,
+        days_to_next: s.daysToNext,
+        saved_eur: s.savedCents / 100,
+        total_saved_eur: s.totalSavedCents / 100,
+        longest_days: s.longestDays,
+        attempts: s.attempts,
+        cravings_7d: s.cravings7,
+        avg_intensity_7d: s.avgIntensity7,
+        recent: listEvents(db(), addDays(day, -14), 10).map((e) => ({ day: e.day, kind: e.kind, intensity: e.intensity, note: e.note })),
+      };
+    },
+  }),
+  defineTool({
+    name: "log_restart_event",
+    description:
+      "Eintrag zum Neustart-Zähler: `craving` (Verlangen, Stärke 1–10), `sos` (akuter Moment), `checkin` (Abend-Check-in) oder `note`. " +
+      "Setzt den Zähler nie zurück.",
+    input: z.object({
+      kind: z.enum(EVENT_KINDS),
+      intensity: z.number().int().min(1).max(10).optional().describe("Stärke 1–10"),
+      note: z.string().max(500).optional(),
+    }),
+    annotations: CREATES,
+    async run({ kind, intensity, note }) {
+      const e = logRestartEvent(db(), { kind, intensity: intensity ?? null, note: note ?? null, day: todayStr() });
+      if (!e) throw new Error("Noch kein Startdatum – erst in LifeOS unter Leben → Neustart festlegen.");
+      return { id: e.id, day: e.day, kind: e.kind };
     },
   }),
 

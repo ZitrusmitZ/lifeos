@@ -23,6 +23,7 @@ import { RemindersCard } from "@/components/widgets/reminders-card";
 import { TodayHero, TodayHeroSkeleton } from "@/components/widgets/today-hero";
 import { WeatherWidget } from "@/components/widgets/weather-widget";
 import { WebwerkWidget } from "@/components/widgets/webwerk-widget";
+import { RestartWidget } from "@/components/widgets/restart-widget";
 import { loadSettings } from "@/integrations/loaders";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ const FULL: Record<WidgetId, ComponentType> = {
   pihole: PiholeWidget,
   cloud: NextcloudWidget,
   webwerk: WebwerkWidget,
+  restart: RestartWidget,
 };
 
 /** Sprungziele für die Tage-Kacheln */

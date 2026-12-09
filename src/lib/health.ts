@@ -94,3 +94,8 @@ export function average(values: (number | null)[]): number | null {
   const nums = values.filter((v): v is number => v !== null);
   return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
 }
+
+/** Letzter Tag mit Gesundheitsdaten (zeigt, ob der Kurzbefehl noch läuft). */
+export function latestHealthDay(db: DB): string | null {
+  return (db.prepare("SELECT MAX(day) AS day FROM health").get() as { day: string | null }).day;
+}

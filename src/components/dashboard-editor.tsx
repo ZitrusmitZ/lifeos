@@ -20,6 +20,7 @@ import {
   Newspaper,
   NotebookPen,
   ShieldCheck,
+  Sprout,
   type LucideIcon,
 } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
@@ -46,6 +47,7 @@ const ICONS: Record<WidgetId, [LucideIcon, string]> = {
   pihole: [ShieldCheck, "var(--cat-habits)"],
   cloud: [Cloud, "var(--cat-inbox)"],
   webwerk: [Briefcase, "var(--cat-grades)"],
+  restart: [Sprout, "var(--cat-leben)"],
 };
 
 const MODES: { value: WidgetMode; label: string }[] = [

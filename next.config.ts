@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
     // EPUB-Upload (max. 50 MB) geht als Body durch proxy.ts, das ihn sonst bei 10 MB abschneidet
     proxyClientMaxBodySize: "60mb",
   },
+  async redirects() {
+    // Gesundheit liegt seit dem Leben-Tab unter /leben (alte Lesezeichen und Home-Bildschirm-Links weiterleiten)
+    return [{ source: "/health", destination: "/leben/gesundheit", permanent: false }];
+  },
   async headers() {
     return [
       // Buchdateien laufen im Lese-iframe (gleiche Herkunft) und setzen ihre eigenen Header (CSP ohne Scripts, SAMEORIGIN)

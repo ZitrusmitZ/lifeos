@@ -35,7 +35,7 @@ export async function HealthWidget({ className }: { className?: string }) {
   const hasData = Object.values(series).some((s) => s.some((v) => v !== null));
 
   return (
-    <WidgetCard title="Gesundheit" href="/health" className={className}>
+    <WidgetCard title="Gesundheit" href="/leben/gesundheit" className={className}>
       {!hasData ? (
         <p className="py-2 text-subhead text-muted-foreground">
           Noch keine Werte. Richte den iPhone-Kurzbefehl ein oder trage Werte auf der Gesundheitsseite ein.

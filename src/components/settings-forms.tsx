@@ -9,6 +9,7 @@ import {
   saveBriefingSettingsAction,
   saveWeeklyReviewSettingsAction,
   saveReadingSettingsAction,
+  saveRestartSettingsAction,
   saveMailProfileAction,
   saveNewCardsAction,
   saveProfileAction,
@@ -274,6 +275,52 @@ export function ReadingForm({ reading }: { reading: Settings["reading"] }) {
           <Input type="time" name="time" defaultValue={reading.time} required className="w-[8.5rem] tabular-nums" />
         </label>
       </div>
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={pending}>
+          Speichern
+        </Button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function RestartForm({ restart }: { restart: Settings["restart"] }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveRestartSettingsAction, null);
+  const contacts = [...restart.contacts, ...Array(Math.max(0, 3 - restart.contacts.length)).fill({ label: "", tel: "" })].slice(0, 3);
+  return (
+    <form action={action} className="space-y-4">
+      <div className="ios-inset-rows -mx-4 border-y border-border [--inset:16px]">
+        <label className="flex min-h-11 items-center gap-3 px-4 py-2">
+          <span className="flex-1 text-body">Mitteilung an Meilenstein-Tagen</span>
+          <input type="checkbox" name="push" defaultChecked={restart.push} className="size-5 accent-tint" {...SWITCH} />
+        </label>
+        <label className="flex min-h-11 items-center gap-3 px-4 py-2">
+          <span className="flex-1 text-body">Uhrzeit</span>
+          <Input type="time" name="milestoneTime" defaultValue={restart.milestoneTime} required className="w-[8.5rem] tabular-nums" />
+        </label>
+        <label className="flex min-h-11 items-center gap-3 px-4 py-2">
+          <span className="flex-1 text-body">Abend-Check-in als Mitteilung</span>
+          <input type="checkbox" name="checkin" defaultChecked={restart.checkin} className="size-5 accent-tint" {...SWITCH} />
+        </label>
+        <label className="flex min-h-11 items-center gap-3 px-4 py-2">
+          <span className="flex-1 text-body">Uhrzeit</span>
+          <Input type="time" name="checkinTime" defaultValue={restart.checkinTime} required className="w-[8.5rem] tabular-nums" />
+        </label>
+        <label className="flex min-h-11 items-center gap-3 px-4 py-2">
+          <span className="flex-1 text-body">„Tag N“ auf der Briefing-Seite</span>
+          <input type="checkbox" name="inBriefing" defaultChecked={restart.inBriefing} className="size-5 accent-tint" {...SWITCH} />
+        </label>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-subhead font-semibold">Menschen für den SOS-Knopf</legend>
+        {contacts.map((c, i) => (
+          <div key={i} className="flex gap-2">
+            <Input name="contactLabel" defaultValue={c.label} placeholder="Name" aria-label={`Name ${i + 1}`} maxLength={40} className="flex-1" />
+            <Input name="contactTel" type="tel" defaultValue={c.tel} placeholder="Telefon" aria-label={`Telefon ${i + 1}`} maxLength={20} className="flex-1 tabular-nums" />
+          </div>
+        ))}
+      </fieldset>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>
           Speichern
