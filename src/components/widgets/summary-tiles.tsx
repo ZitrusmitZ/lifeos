@@ -17,6 +17,7 @@ import {
   NotebookPen,
   ShieldCheck,
   Sprout,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -47,6 +48,8 @@ import { formatNote, formatPoints } from "@/lib/grades";
 import { examTile, lessonTile, weatherTile, type Tone } from "@/lib/hero";
 import { dayString, formatTime } from "@/lib/time";
 import { formatEuroCents } from "@/lib/restart";
+import { db } from "@/lib/db";
+import { getFhr } from "@/lib/fhr-store";
 import { euro } from "./webwerk-widget";
 
 /** Inhalt einer kompakten Kachel: Symbol + Titel, eine Kennzahl oder kurze Überschrift, eine Zeile Zusammenhang. */
@@ -251,6 +254,21 @@ const SUMMARIES: Record<WidgetId, () => Promise<Summary>> = {
       ...base,
       value: `Tag ${s.day}`,
       caption: [s.daysToNext ? `Meilenstein in ${s.daysToNext}` : "", s.savedCents ? `${formatEuroCents(s.savedCents)} frei` : ""].filter(Boolean).join(" · ") || "Stark.",
+    };
+  },
+  async fhr() {
+    await currentDay(); // dynamisch rendern (Datenbank)
+    const s = getFhr(db());
+    const base = { icon: Target, color: "var(--cat-grades)", title: "Fachhochschulreife" };
+    if (!s.results.some((r) => r.points !== null)) return { ...base, value: "–", caption: "Noch keine Noten" };
+    const failing = s.checks.filter((c) => !c.ok);
+    return {
+      ...base,
+      value: s.note === null ? "–" : s.note.toLocaleString("de-DE", { minimumFractionDigits: 1 }),
+      unit: "Schätzung",
+      caption: failing.length ? failing[0].detail : s.levers[0]?.text ?? "Alle Regeln erfüllt",
+      tone: s.level === "red" ? "critical" : s.level === "yellow" ? "warning" : "normal",
+      captionTone: failing.length ? "critical" : "normal",
     };
   },
   async webwerk() {

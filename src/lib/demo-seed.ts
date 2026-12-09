@@ -96,6 +96,7 @@ function seedGrades(db: DB, day: string): void {
     ["Englisch", "GK", 4, null, 10, [["klausur", 11]]],
     ["Geschichte", "GK", 5, null, 8, [["muendlich", 9]]],
     ["Physik", "GK", null, null, 7, [["klausur", 6], ["muendlich", 8]]],
+    ["Politische Bildung", "GK", null, null, 6, [["klausur", 4], ["muendlich", 5]]],
     ["Seminarkurs", "SK", null, null, 12, []],
   ];
   courses.forEach(([subject, kind, slot, target, q1, q2], pos) => {

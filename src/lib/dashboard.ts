@@ -19,6 +19,7 @@ export const WIDGETS = {
   cloud: "Nextcloud",
   webwerk: "Webwerk",
   restart: "Neustart",
+  fhr: "Fachhochschulreife",
 } as const;
 
 export type WidgetId = keyof typeof WIDGETS;
@@ -49,6 +50,7 @@ export const DEFAULT_LAYOUT: DashboardLayout = [
   { id: "webwerk", mode: "compact" },
   // persönlich: nicht ungefragt auf der Startseite, im Editor einschaltbar
   { id: "restart", mode: "hidden" },
+  { id: "fhr", mode: "compact" },
 ];
 
 /** Gespeichertes Layout bereinigen: unbekannte/doppelte Einträge raus, neue Widgets mit Standard hinten an. */

@@ -141,3 +141,22 @@ describe("LifeOS-MCP", () => {
     expect(data.week).toHaveLength(7);
   });
 });
+
+describe("LifeOS-MCP – Fachhochschulreife", () => {
+  it("rechnet die FHR, spielt Annahmen durch und speichert Bereich und Zeugnispunkte", async () => {
+    const { data } = await call<{ level: string; courses: { course_id: number; course: string; semester: string; points: number | null; source: string }[] }>("get_fhr");
+    expect(["green", "yellow", "red"]).toContain(data.level);
+    const phys = data.courses.find((c) => c.course === "Physik" && c.semester === "Q2")!;
+    const what = await call<{ assumed: boolean; courses: { course_id: number; semester: string; points: number }[] }>("get_fhr", {
+      assume: [{ course_id: phys.course_id, semester: "Q2", points: 13 }],
+    });
+    expect(what.data.assumed).toBe(true);
+    expect(what.data.courses.find((c) => c.course_id === phys.course_id && c.semester === "Q2")!.points).toBe(13);
+
+    expect((await call("set_course_area", { course_id: phys.course_id, area: "nw", countable: true })).data).toMatchObject({ saved: true });
+    expect((await call("set_course_area", { course_id: 99999, area: "nw" })).isError).toBe(true);
+    expect((await call("set_semester_points", { course_id: phys.course_id, semester: "Q2", points: 9 })).data).toMatchObject({ saved: true });
+    const after = await call<{ courses: { course_id: number; semester: string; points: number; source: string }[] }>("get_fhr");
+    expect(after.data.courses.find((c) => c.course_id === phys.course_id && c.semester === "Q2")).toMatchObject({ points: 9, source: "official" });
+  });
+});

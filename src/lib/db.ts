@@ -392,6 +392,11 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (day, kind)
   );
   `,
+  // Fachhochschulreife: Fachbereich je Kurs (NULL = aus dem Namen raten) und ob der Kurs angerechnet werden darf
+  `
+  ALTER TABLE grade_courses ADD COLUMN area TEXT;
+  ALTER TABLE grade_courses ADD COLUMN fhr_countable INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 export type DB = DatabaseSync;

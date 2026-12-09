@@ -43,6 +43,8 @@ import {
 } from "@/lib/study";
 import { cancelFocus, finishFocus, knownSubjects, startFocus, updateFocus } from "@/lib/focus";
 import { EVENT_KINDS, logRestartEvent, restartRun, setupRun } from "@/lib/restart";
+import { AREAS } from "@/lib/fhr";
+import { setCourseFhr } from "@/lib/fhr-store";
 import {
   addGrade,
   addGradeCourse,
@@ -960,4 +962,19 @@ export async function saveRestartSettingsAction(_prev: FormState, formData: Form
   setSetting(db(), "restart", { ...parsed.data, contacts });
   revalidatePath("/leben", "layout");
   return { ok: true, message: "Gespeichert" };
+}
+
+// ---------- Fachhochschulreife ----------
+
+/** Fachbereich (null = raten) und Anrechenbarkeit eines Kurses für die FHR-Rechnung. */
+export async function setCourseFhrAction(courseId: number, area: string | null, countable: boolean) {
+  setCourseFhr(db(), id.parse(courseId), { area: area === null ? null : z.enum(AREAS).parse(area), countable: z.boolean().parse(countable) });
+  revalidatePath("/noten", "layout");
+  revalidatePath("/schule");
+}
+
+export async function setFhrSemesterAction(first: string) {
+  setSetting(db(), "fhr", { firstSemester: z.enum(["Q1", "Q2", "Q3"]).parse(first) });
+  revalidatePath("/noten", "layout");
+  revalidatePath("/schule");
 }
