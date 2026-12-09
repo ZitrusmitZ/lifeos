@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { DisconnectButton } from "@/components/disconnect-button";
 import { MailAppPicker } from "@/components/mail-link";
-import { BriefingForm, ClearInboxForm, MailProfileForm, NewCardsForm, ProfileForm, RuleForm, RuleList, WeeklyReviewForm } from "@/components/settings-forms";
+import { BriefingForm, ClearInboxForm, MailProfileForm, NewCardsForm, ProfileForm, RestartForm, RuleForm, RuleList, WeeklyReviewForm } from "@/components/settings-forms";
 import { googleAccounts, missingFeatures } from "@/integrations/google";
 import { db, plainRows } from "@/lib/db";
 import { monthSpendUsd } from "@/lib/openai";
@@ -157,6 +157,16 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         status={settings.weeklyReview.enabled ? `So ${settings.weeklyReview.time}` : "Aus"}
       >
         <WeeklyReviewForm review={settings.weeklyReview} />
+      </Row>
+
+      <Row
+        id="neustart"
+        title="Neustart"
+        description="Mitteilungen zum Tage-Zähler. Auf dem Sperrbildschirm steht nur „LifeOS · 🌱 Tag N“ – nie, worum es geht. Startdatum und Tagesbetrag stellst du unter Leben → Neustart ein."
+        state={settings.restart.push || settings.restart.checkin ? "ok" : "off"}
+        status={[settings.restart.push ? `Meilensteine ${settings.restart.milestoneTime}` : "", settings.restart.checkin ? `Check-in ${settings.restart.checkinTime}` : ""].filter(Boolean).join(" · ") || "Aus"}
+      >
+        <RestartForm restart={settings.restart} />
       </Row>
 
       <Row

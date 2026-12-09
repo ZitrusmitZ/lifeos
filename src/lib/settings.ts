@@ -27,6 +27,23 @@ export type Settings = {
   newCardsPerDay: number;
   /** Lesen: Tagesziel in Minuten, tägliche Erinnerung (nur wenn das Ziel noch offen ist) */
   reading: { goalMinutes: number; reminder: boolean; time: string };
+  /** Neustart (Tage-Zähler): Mitteilungen, Sichtbarkeit außerhalb der eigenen Seite, Notfallkontakte */
+  restart: RestartSettings;
+};
+
+export type RestartSettings = {
+  /** Meilenstein-Mitteilung am Morgen (Text immer neutral) */
+  push: boolean;
+  milestoneTime: string;
+  /** zusätzlicher Abend-Check-in als Mitteilung */
+  checkin: boolean;
+  checkinTime: string;
+  /** „Tag N“ auf der Briefing-Seite (nie im Push) */
+  inBriefing: boolean;
+  /** „Tag N“ im Export nach ~/Leben */
+  inExport: boolean;
+  /** Menschen für den SOS-Knopf */
+  contacts: { label: string; tel: string }[];
 };
 
 export const DEFAULT_MAIL_PROFILE = `Ich bin Schüler in der Oberstufe (Brandenburg, LK Informatik) und programmiere viel (GitHub, KI-Tools, eigener VPS).
@@ -54,6 +71,7 @@ export function defaultSettings(): Settings {
     mailApp: "mail",
     newCardsPerDay: DEFAULT_NEW_PER_DAY,
     reading: { goalMinutes: 20, reminder: true, time: "20:00" },
+    restart: { push: true, milestoneTime: "08:00", checkin: false, checkinTime: "20:15", inBriefing: false, inExport: false, contacts: [] },
   };
 }
 
@@ -67,6 +85,7 @@ export function getSettings(db: DB): Settings {
       else if (r.key === "briefing") s.briefing = { ...s.briefing, ...v };
       else if (r.key === "weeklyReview") s.weeklyReview = { ...s.weeklyReview, ...v };
       else if (r.key === "reading") s.reading = { ...s.reading, ...v };
+      else if (r.key === "restart") s.restart = { ...s.restart, ...v };
       else if (r.key === "dashboard") s.dashboard = normalizeLayout(v);
       else if (r.key in s) (s as Record<string, unknown>)[r.key] = v;
     } catch {

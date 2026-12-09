@@ -42,6 +42,7 @@ import {
   toggleSession,
 } from "@/lib/study";
 import { cancelFocus, finishFocus, knownSubjects, startFocus, updateFocus } from "@/lib/focus";
+import { EVENT_KINDS, logRestartEvent, restartRun, setupRun } from "@/lib/restart";
 import {
   addGrade,
   addGradeCourse,
@@ -898,4 +899,65 @@ export async function saveDriveProtectedAction(_prev: FormState, formData: FormD
   setSetting(db(), "driveProtected", parsed.data);
   revalidatePath("/drive");
   return { ok: true, message: parsed.data.length ? `${parsed.data.length} geschützte Ordner gespeichert` : "Keine geschützten Ordner" };
+}
+
+// ---------- Neustart ----------
+
+const euroToCents = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? 0 : Math.round(Number(v.replace(",", ".")) * 100)))
+  .refine((v) => Number.isFinite(v) && v >= 0 && v <= 100_000, "Betrag zwischen 0 und 1000 €");
+
+export async function setupRestartAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const start = day.safeParse(String(formData.get("startDay") ?? ""));
+  if (!start.success) return { ok: false, message: "Bitte ein Startdatum wählen" };
+  const daily = euroToCents.safeParse(String(formData.get("daily") ?? ""));
+  if (!daily.success) return { ok: false, message: daily.error.issues[0].message };
+  setupRun(db(), start.data, daily.data);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Gespeichert" };
+}
+
+/** „Neu starten“: der Zähler beginnt heute wieder bei Tag 1, die längste Serie bleibt. */
+export async function restartNowAction(): Promise<void> {
+  restartRun(db(), today(env().APP_TZ));
+  revalidatePath("/", "layout");
+}
+
+const restartEventSchema = z.object({
+  kind: z.enum(EVENT_KINDS),
+  intensity: z.number().int().min(1).max(10).nullable(),
+  note: z.string().max(500).nullable(),
+});
+
+export async function logRestartEventAction(input: z.input<typeof restartEventSchema>): Promise<FormState> {
+  const parsed = restartEventSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Ungültige Eingabe" };
+  const saved = logRestartEvent(db(), { ...parsed.data, day: today(env().APP_TZ) });
+  revalidatePath("/leben", "layout");
+  return saved ? { ok: true, message: "Eingetragen" } : { ok: false, message: "Erst ein Startdatum festlegen" };
+}
+
+const restartTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Uhrzeit im Format HH:MM");
+
+export async function saveRestartSettingsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const contacts = formData
+    .getAll("contactLabel")
+    .map((label, i) => ({ label: String(label).trim().slice(0, 40), tel: String(formData.getAll("contactTel")[i] ?? "").replace(/[^\d+]/g, "").slice(0, 20) }))
+    .filter((c) => c.label && c.tel);
+  const parsed = z
+    .object({ push: z.boolean(), milestoneTime: restartTime, checkin: z.boolean(), checkinTime: restartTime, inBriefing: z.boolean(), inExport: z.boolean() })
+    .safeParse({
+      push: formData.get("push") === "on",
+      milestoneTime: String(formData.get("milestoneTime") ?? ""),
+      checkin: formData.get("checkin") === "on",
+      checkinTime: String(formData.get("checkinTime") ?? ""),
+      inBriefing: formData.get("inBriefing") === "on",
+      inExport: formData.get("inExport") === "on",
+    });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  setSetting(db(), "restart", { ...parsed.data, contacts });
+  revalidatePath("/leben", "layout");
+  return { ok: true, message: "Gespeichert" };
 }

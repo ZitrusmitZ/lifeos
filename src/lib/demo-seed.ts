@@ -154,6 +154,23 @@ const DEMO_HABITS: { name: string; emoji: string; rate: number; cadence?: "weekl
   { name: "Pflanzen gießen", emoji: "🪴", rate: 1, cadence: "interval", intervalDays: 3 },
 ];
 
+/** Neustart-Demo: ein früherer Anlauf (12 Tage) und der laufende bei Tag 23, mit ein paar Verlangen-Einträgen. */
+function seedRestart(db: DB, day: string, rand: () => number): void {
+  db.exec("DELETE FROM restart_events; DELETE FROM restart_runs;");
+  const now = Date.now();
+  const start = addDays(day, -22);
+  db.prepare("INSERT INTO restart_runs (start_day, end_day, daily_cents, created_at) VALUES (?, ?, 300, ?)").run(addDays(day, -40), addDays(day, -29), now);
+  // zwischen den Anläufen eine kurze Pause, dann der laufende Anlauf
+  const id = Number(db.prepare("INSERT INTO restart_runs (start_day, daily_cents, created_at) VALUES (?, 300, ?)").run(start, now).lastInsertRowid);
+  const log = db.prepare("INSERT INTO restart_events (run_id, at, day, kind, intensity, note) VALUES (?, ?, ?, ?, ?, ?)");
+  for (let i = 0; i <= 22; i++) {
+    const d = addDays(start, i);
+    // anfangs öfter und stärker, mit der Zeit seltener
+    if (rand() < 0.8 - i * 0.025) log.run(id, now - (22 - i) * 86_400_000, d, "craving", Math.max(1, Math.round(8 - i * 0.22 + rand() * 2)), i === 2 ? "Nach dem Training, Langeweile" : null);
+    if (i < 22 && rand() < 0.7) log.run(id, now - (22 - i) * 86_400_000 + 3_600_000, d, "checkin", Math.max(1, Math.round(6 - i * 0.2)), null);
+  }
+}
+
 /** Füllt die Demo-Datenbank mit plausiblen Daten der letzten 120 Tage (nur wenn sie leer ist). */
 export function seedDemoData(db: DB, day: string = today()): void {
   const { latest } = db.prepare("SELECT MAX(day) AS latest FROM health").get() as { latest: string | null };
@@ -190,6 +207,7 @@ export function seedDemoData(db: DB, day: string = today()): void {
     seedStudy(db, day);
     seedGrades(db, day);
     seedDrive(db);
+    seedRestart(db, day, rand);
 
     for (const d of days.slice(-60)) {
       if (d === day) {

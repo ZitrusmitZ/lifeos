@@ -172,6 +172,7 @@
   --cat-cards: #007d8a;
   --cat-grades: #b25000;
   --cat-reading: #8a6230;
+  --cat-leben: #007a70;
 }
 
 .dark {
@@ -228,6 +229,7 @@
   --cat-cards: #40c8e0;
   --cat-grades: #ffb340;
   --cat-reading: #c9a26b;
+  --cat-leben: #5fd4c4;
 }
 
 /* „Kontrast erhöhen“: Leisten deckend, Trennlinien kräftiger */

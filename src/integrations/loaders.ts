@@ -10,8 +10,9 @@ import { getSettings } from "@/lib/settings";
 import { dayEnd, listDecks, newCardsLeft } from "@/lib/flashcards";
 import { listGradeCourses, projection } from "@/lib/grades";
 import { listHabits } from "@/lib/habits";
-import { healthSeries } from "@/lib/health";
-import { lastDays, today } from "@/lib/time";
+import { healthSeries, latestHealthDay } from "@/lib/health";
+import { listEvents, restartSummary } from "@/lib/restart";
+import { addDays, lastDays, today } from "@/lib/time";
 import { load } from "./core";
 import { github } from "./github";
 import { exams } from "./exams";
@@ -53,6 +54,11 @@ export const currentDay = cache(async () => {
 
 export const loadHabits = cache(async (historyDays: number = 7) => listHabits(db(), await currentDay(), historyDays));
 
+export const loadLatestHealthDay = cache(async () => {
+  await connection();
+  return latestHealthDay(db());
+});
+
 export const loadHealth = cache(async (days: number) => {
   const range = lastDays(await currentDay(), days);
   return { days: range, series: healthSeries(db(), range) };
@@ -67,6 +73,12 @@ export const cardWindow = cache(async () => {
 });
 
 export const loadReading = cache(async () => readingStats(db(), await currentDay()));
+
+/** Neustart: Zusammenfassung + letzte Einträge (nur für die eigenen Seiten, nicht fürs Briefing) */
+export const loadRestart = cache(async () => {
+  const day = await currentDay();
+  return { today: day, summary: restartSummary(db(), day), events: listEvents(db(), addDays(day, -30), 30) };
+});
 
 export const loadDecks = cache(async () => {
   const { now, end, newLeft } = await cardWindow();

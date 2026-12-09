@@ -8,7 +8,7 @@ const OUT = "docs/screenshots";
 const shots = [
   { name: "dashboard-dark", path: "/", theme: "dark", viewport: { width: 1440, height: 1500 } },
   { name: "dashboard-light", path: "/", theme: "light", viewport: { width: 1440, height: 1500 } },
-  { name: "health", path: "/health", theme: "dark", viewport: { width: 1440, height: 1100 } },
+  { name: "health", path: "/leben/gesundheit", theme: "dark", viewport: { width: 1440, height: 1100 } },
   { name: "habits", path: "/habits", theme: "light", viewport: { width: 1440, height: 800 } },
   { name: "mobile", path: "/", theme: "dark", viewport: { width: 393, height: 1400 }, mobile: true },
   { name: "mobile-light", path: "/", theme: "light", viewport: { width: 393, height: 1400 }, mobile: true },

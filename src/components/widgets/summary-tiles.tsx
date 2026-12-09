@@ -16,6 +16,7 @@ import {
   Newspaper,
   NotebookPen,
   ShieldCheck,
+  Sprout,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ import {
   loadNextcloud,
   loadPihole,
   loadReading,
+  loadRestart,
   loadSettings,
   loadSpotify,
   loadUntis,
@@ -44,6 +46,7 @@ import { formatSize } from "@/lib/drive/policy";
 import { formatNote, formatPoints } from "@/lib/grades";
 import { examTile, lessonTile, weatherTile, type Tone } from "@/lib/hero";
 import { dayString, formatTime } from "@/lib/time";
+import { formatEuroCents } from "@/lib/restart";
 import { euro } from "./webwerk-widget";
 
 /** Inhalt einer kompakten Kachel: Symbol + Titel, eine Kennzahl oder kurze Überschrift, eine Zeile Zusammenhang. */
@@ -238,6 +241,17 @@ const SUMMARIES: Record<WidgetId, () => Promise<Summary>> = {
       caption: c.info?.freeBytes != null ? `${formatSize(c.info.freeBytes)} frei auf der Platte` : c.recent[0] ? `Zuletzt: ${c.recent[0].name}` : "Noch keine Dateien",
       tone: c.info?.freeBytes != null && c.info.freeBytes < 20 * 1024 ** 3 ? "warning" : "normal",
     }));
+  },
+  async restart() {
+    const { summary: s } = await loadRestart();
+    const base = { icon: Sprout, color: "var(--cat-leben)", title: "Neustart" };
+    if (!s.run) return { ...base, value: "–", caption: "Tag 1 festlegen" };
+    if (s.day === 0) return { ...base, value: String(s.startsIn), unit: s.startsIn === 1 ? "Tag bis Start" : "Tage bis Start", caption: "Plan steht" };
+    return {
+      ...base,
+      value: `Tag ${s.day}`,
+      caption: [s.daysToNext ? `Meilenstein in ${s.daysToNext}` : "", s.savedCents ? `${formatEuroCents(s.savedCents)} frei` : ""].filter(Boolean).join(" · ") || "Stark.",
+    };
   },
   async webwerk() {
     const r = await loadWebwerk();

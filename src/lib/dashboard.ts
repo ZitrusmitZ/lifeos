@@ -18,6 +18,7 @@ export const WIDGETS = {
   pihole: "Pi-hole",
   cloud: "Nextcloud",
   webwerk: "Webwerk",
+  restart: "Neustart",
 } as const;
 
 export type WidgetId = keyof typeof WIDGETS;
@@ -46,6 +47,8 @@ export const DEFAULT_LAYOUT: DashboardLayout = [
   { id: "pihole", mode: "compact" },
   { id: "cloud", mode: "compact" },
   { id: "webwerk", mode: "compact" },
+  // persönlich: nicht ungefragt auf der Startseite, im Editor einschaltbar
+  { id: "restart", mode: "hidden" },
 ];
 
 /** Gespeichertes Layout bereinigen: unbekannte/doppelte Einträge raus, neue Widgets mit Standard hinten an. */

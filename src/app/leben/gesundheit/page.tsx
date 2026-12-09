@@ -30,7 +30,7 @@ async function Charts({ searchParams }: { searchParams: Promise<{ range?: string
         {RANGES.map((r) => (
           <Link
             key={r}
-            href={`/health?range=${r}`}
+            href={`/leben/gesundheit?range=${r}`}
             aria-current={r === range ? "page" : undefined}
             className={cn(
               "flex min-h-8 items-center justify-center rounded-[7px] text-footnote font-medium text-foreground/80",
@@ -93,10 +93,10 @@ async function Charts({ searchParams }: { searchParams: Promise<{ range?: string
   );
 }
 
-export default function HealthPage(props: PageProps<"/health">) {
+export default function HealthPage(props: PageProps<"/leben/gesundheit">) {
   return (
     <div className="space-y-6">
-      <PageHeader title="Gesundheit" trailing={<SettingsLink className="desktop:hidden" />} />
+      <PageHeader title="Gesundheit" back={{ href: "/leben", label: "Leben" }} trailing={<SettingsLink className="desktop:hidden" />} />
       <Suspense fallback={<WidgetSkeleton lines={8} />}>
         <Charts searchParams={props.searchParams as Promise<{ range?: string }>} />
       </Suspense>
