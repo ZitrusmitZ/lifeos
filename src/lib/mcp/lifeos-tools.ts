@@ -6,6 +6,9 @@ import { addCards, createDeck, dayEnd, dueCount, listDecks, newCardsLeft } from 
 import { addGrade, GRADE_KINDS, listGradeCourses, projection, SEMESTERS, semesterPoints, setOverride } from "@/lib/grades";
 import { AREAS, assumeKey, type Assume } from "@/lib/fhr";
 import { getFhr, setCourseFhr } from "@/lib/fhr-store";
+import { createGoal, logMoney, MONEY_KINDS, moneySummary } from "@/lib/money";
+import { addApplication, APP_STATUSES, careerSummary, listApplications, SCHULAMT, updateApplication } from "@/lib/career";
+import { addTodo, listTodos, PROJECTS, setTodoDone } from "@/lib/todos";
 import { readingStats } from "@/lib/books";
 import { EVENT_KINDS, listEvents, logRestartEvent, restartSummary } from "@/lib/restart";
 import { listHabits, toggleHabit } from "@/lib/habits";
@@ -32,7 +35,7 @@ export const LIFEOS_SERVER_INFO: McpServerInfo = {
   instructions:
     "Persönliches Dashboard von Luis (Schüler, Oberstufe Brandenburg). Mit `get_overview` starten – das liefert heute offene Habits, " +
     "anstehende Erinnerungen, fällige Karteikarten und Lerneinheiten in einem Aufruf. Zeiten und Tage in Europe/Berlin (YYYY-MM-DD, HH:MM). " +
-    "Noten sind Punkte 0–15 (Qualifikationsphase Q1–Q4). Lesezeit und Serie: `get_reading`. Fachhochschulreife (Abgang nach Q2): `get_fhr`, auch mit Was-wäre-wenn. Luis führt nebenbei die Webdesign-Firma Webwerk Barnim: Anfragen, Termine und Rechnungen mit `get_webwerk`. Für Stundenplan und Klausuren den Untis-Server nutzen. Löschen ist hier nicht möglich.",
+    "Noten sind Punkte 0–15 (Qualifikationsphase Q1–Q4). Lesezeit und Serie: `get_reading`. Fachhochschulreife (Abgang nach Q2): `get_fhr`, auch mit Was-wäre-wenn. Geld und Sparziele: `get_money`; Praktikums-Bewerbungen: `list_applications`; Projekt-Todos (Tiluvo, Webwerk, …): `list_todos`. Luis führt nebenbei die Webdesign-Firma Webwerk Barnim: Anfragen, Termine und Rechnungen mit `get_webwerk`. Für Stundenplan und Klausuren den Untis-Server nutzen. Löschen ist hier nicht möglich.",
 };
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format YYYY-MM-DD");
@@ -465,6 +468,149 @@ export const lifeosTools = [
       const e = logRestartEvent(db(), { kind, intensity: intensity ?? null, note: note ?? null, day: todayStr() });
       if (!e) throw new Error("Noch kein Startdatum – erst in LifeOS unter Leben → Neustart festlegen.");
       return { id: e.id, day: e.day, kind: e.kind };
+    },
+  }),
+
+  // ─── Geld ────────────────────────────────────────────────────────────
+  defineTool({
+    name: "get_money",
+    description: "Geld: Kontostand, davon frei (nicht für Ziele zurückgelegt), Einnahmen/Ausgaben im Monat, Sparziele mit Fortschritt und nötiger Monatsrate, letzte Einträge. Beträge in Euro.",
+    input: z.object({}),
+    annotations: READS,
+    async run() {
+      const m = moneySummary(db(), todayStr());
+      const eur = (c: number | null) => (c === null ? null : c / 100);
+      return {
+        balance_eur: eur(m.balanceCents),
+        free_eur: eur(m.freeCents),
+        month_in_eur: eur(m.monthInCents),
+        month_out_eur: eur(m.monthOutCents),
+        goals: m.goals.map((g) => ({
+          id: g.id,
+          goal: `${g.emoji} ${g.title}`,
+          target_eur: eur(g.targetCents),
+          saved_eur: eur(g.savedCents),
+          due: g.dueDay,
+          days_left: g.daysLeft,
+          per_month_eur: eur(g.monthlyCents),
+        })),
+        recent: m.recent.slice(0, 10).map((e) => ({ day: e.day, kind: e.kind, eur: eur(e.cents), goal: e.goal, note: e.note })),
+      };
+    },
+  }),
+  defineTool({
+    name: "log_money",
+    description:
+      "Geld eintragen: `in` (Einnahme), `out` (Ausgabe), `balance` (Kontostand abgleichen – setzt den Stand neu) oder `save` (für ein Sparziel zurücklegen, braucht goal_id). Betrag in Euro.",
+    input: z.object({
+      kind: z.enum(MONEY_KINDS),
+      eur: z.number().min(-100000).max(100000),
+      goal_id: z.number().int().positive().optional(),
+      note: z.string().max(200).optional(),
+      day: isoDay.optional().describe("Standard heute"),
+    }),
+    annotations: CREATES,
+    async run({ kind, eur, goal_id, note, day }) {
+      const id = logMoney(db(), { kind, cents: Math.round(eur * 100), goalId: goal_id ?? null, note: note ?? null, day: day ?? todayStr() });
+      return { id, saved: true };
+    },
+  }),
+  defineTool({
+    name: "create_savings_goal",
+    description: "Sparziel anlegen, z. B. eine Reise: Name, Zielbetrag in Euro, optional Termin (YYYY-MM-DD) und Emoji.",
+    input: z.object({
+      title: z.string().min(1).max(60),
+      target_eur: z.number().positive().max(1000000),
+      due: isoDay.optional(),
+      emoji: z.string().max(8).optional(),
+    }),
+    annotations: CREATES,
+    async run({ title, target_eur, due, emoji }) {
+      return { id: createGoal(db(), { title, targetCents: Math.round(target_eur * 100), dueDay: due ?? null, emoji }) };
+    },
+  }),
+
+  // ─── Praktikum & Todos ───────────────────────────────────────────────
+  defineTool({
+    name: "list_applications",
+    description:
+      "Praktikums-Bewerbungen (bezahltes Praktikumsjahr nach Q2) mit Status (idee → beworben → gespraech → zusage | absage), nächstem Schritt, " +
+      "Schulamt-Anerkennung (offen/angefragt/anerkannt) und Zeitplan-Meilensteinen.",
+    input: z.object({}),
+    annotations: READS,
+    async run() {
+      const apps = listApplications(db());
+      const s = careerSummary(apps, todayStr());
+      return {
+        counts: s.counts,
+        next_milestone: s.nextMilestone,
+        offer_recognized_by_schulamt: s.offerRecognized,
+        applications: apps.map((a) => ({ id: a.id, company: a.company, role: a.role, status: a.status, next_step: a.nextStep, next_day: a.nextDay, schulamt: a.schulamt, url: a.url })),
+      };
+    },
+  }),
+  defineTool({
+    name: "add_application",
+    description: "Firma für das Praktikum eintragen (Status Standard `idee`).",
+    input: z.object({
+      company: z.string().min(1).max(80),
+      role: z.string().max(80).optional(),
+      status: z.enum(APP_STATUSES).optional(),
+      next_step: z.string().max(120).optional(),
+      next_day: isoDay.optional(),
+      url: z.string().url().optional(),
+      note: z.string().max(500).optional(),
+    }),
+    annotations: CREATES,
+    async run(a) {
+      return {
+        id: addApplication(db(), { company: a.company, role: a.role, status: a.status, nextStep: a.next_step, nextDay: a.next_day, url: a.url, note: a.note }),
+      };
+    },
+  }),
+  defineTool({
+    name: "update_application",
+    description: "Bewerbung ändern: Status, nächster Schritt mit Datum, Schulamt-Anerkennung oder Notiz. Nur angegebene Felder ändern sich.",
+    input: z.object({
+      id: z.number().int().positive(),
+      status: z.enum(APP_STATUSES).optional(),
+      next_step: z.string().max(120).optional(),
+      next_day: isoDay.optional(),
+      schulamt: z.enum(SCHULAMT).optional(),
+      note: z.string().max(500).optional(),
+    }),
+    annotations: SETS,
+    async run({ id, status, next_step, next_day, schulamt, note }) {
+      if (!updateApplication(db(), id, { status, nextStep: next_step, nextDay: next_day, schulamt, note })) throw new Error(`Bewerbung ${id} gibt es nicht.`);
+      return { id, saved: true };
+    },
+  }),
+  defineTool({
+    name: "list_todos",
+    description: "Projekt-Todos (tiluvo, webwerk, praktikum, leben): offene nach Termin, dazu die in den letzten 14 Tagen erledigten.",
+    input: z.object({ project: z.enum(PROJECTS).optional() }),
+    annotations: READS,
+    async run({ project }) {
+      return listTodos(db(), project).map((t) => ({ id: t.id, project: t.project, title: t.title, due: t.dueDay, done: t.doneAt !== null }));
+    },
+  }),
+  defineTool({
+    name: "add_todo",
+    description: "Todo zu einem Projekt anlegen (tiluvo, webwerk, praktikum, leben), optional mit Fälligkeit.",
+    input: z.object({ project: z.enum(PROJECTS), title: z.string().min(1).max(160), due: isoDay.optional() }),
+    annotations: CREATES,
+    async run({ project, title, due }) {
+      return { id: addTodo(db(), { project, title, dueDay: due ?? null }) };
+    },
+  }),
+  defineTool({
+    name: "set_todo_done",
+    description: "Todo abhaken oder wieder öffnen.",
+    input: z.object({ id: z.number().int().positive(), done: z.boolean().default(true) }),
+    annotations: SETS,
+    async run({ id, done }) {
+      if (!setTodoDone(db(), id, done)) throw new Error(`Todo ${id} gibt es nicht (list_todos).`);
+      return { id, done };
     },
   }),
 

@@ -2,6 +2,9 @@ import type { DB } from "./db";
 import { addCards, createDeck, reviewCard } from "./flashcards";
 import { weekStart } from "./habits";
 import { upsertHealth } from "./health";
+import { createGoal, logMoney } from "./money";
+import { addApplication } from "./career";
+import { addTodo } from "./todos";
 import { addDays, lastDays, today } from "./time";
 
 /** Deterministischer Zufall, damit Screenshots reproduzierbar bleiben. */
@@ -172,6 +175,29 @@ function seedRestart(db: DB, day: string, rand: () => number): void {
   }
 }
 
+/** Geld, Bewerbungen und Todos für die Leben-Seiten (erfundene Firmen und Beträge). */
+function seedMoneyCareer(db: DB, day: string): void {
+  db.exec("DELETE FROM money_entries; DELETE FROM savings_goals; DELETE FROM applications; DELETE FROM todos;");
+  const now = Date.now();
+  const goal = createGoal(db, { title: "Städtereise", emoji: "✈️", targetCents: 60000, dueDay: addDays(day, 100) }, now);
+  createGoal(db, { title: "Laptop", emoji: "💻", targetCents: 90000, dueDay: null }, now);
+  logMoney(db, { day: addDays(day, -30), kind: "balance", cents: 28000, note: "Abgleich" }, now);
+  logMoney(db, { day: addDays(day, -25), kind: "in", cents: 7500, note: "Taschengeld" }, now);
+  logMoney(db, { day: addDays(day, -20), kind: "out", cents: 1299, note: "Abo" }, now);
+  logMoney(db, { day: addDays(day, -12), kind: "in", cents: 4000, note: "Website-Auftrag" }, now);
+  logMoney(db, { day: addDays(day, -10), kind: "save", cents: 15000, goalId: goal }, now);
+  logMoney(db, { day: addDays(day, -3), kind: "out", cents: 2450, note: "Gym" }, now);
+  addApplication(db, { company: "Pixelwerk Agentur", role: "Praktikum Webentwicklung", status: "gespraech", nextStep: "Probetag", nextDay: addDays(day, 6), schulamt: "angefragt" }, now);
+  addApplication(db, { company: "Nordlicht Software", role: "Praktikum Frontend", status: "beworben", nextStep: "Nachfassen", nextDay: addDays(day, 10) }, now);
+  addApplication(db, { company: "Hafen Logistik AG", role: "IT-Praktikum", status: "idee", nextStep: "Ansprechpartner finden" }, now);
+  addApplication(db, { company: "Startup Quadrat", status: "absage" }, now);
+  addTodo(db, { project: "tiluvo", title: "Gesellschaftsvertrag unterschreiben", dueDay: addDays(day, 5) }, now);
+  addTodo(db, { project: "tiluvo", title: "Geschäftskonto vergleichen" }, now);
+  addTodo(db, { project: "webwerk", title: "Angebot für Bäckerei schicken", dueDay: addDays(day, 2) }, now);
+  addTodo(db, { project: "praktikum", title: "Lebenslauf aktualisieren", dueDay: addDays(day, 14) }, now);
+  addTodo(db, { project: "leben", title: "Zahnarzttermin machen" }, now);
+}
+
 /** Füllt die Demo-Datenbank mit plausiblen Daten der letzten 120 Tage (nur wenn sie leer ist). */
 export function seedDemoData(db: DB, day: string = today()): void {
   const { latest } = db.prepare("SELECT MAX(day) AS latest FROM health").get() as { latest: string | null };
@@ -209,6 +235,7 @@ export function seedDemoData(db: DB, day: string = today()): void {
     seedGrades(db, day);
     seedDrive(db);
     seedRestart(db, day, rand);
+    seedMoneyCareer(db, day);
 
     for (const d of days.slice(-60)) {
       if (d === day) {

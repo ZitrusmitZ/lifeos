@@ -25,6 +25,8 @@ import { WeatherWidget } from "@/components/widgets/weather-widget";
 import { WebwerkWidget } from "@/components/widgets/webwerk-widget";
 import { RestartWidget } from "@/components/widgets/restart-widget";
 import { FhrCard } from "@/components/fhr-card";
+import { MoneyWidget } from "@/components/widgets/money-widget";
+import { CareerWidget } from "@/components/widgets/career-widget";
 import { loadSettings } from "@/integrations/loaders";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,8 @@ const FULL: Record<WidgetId, ComponentType> = {
   webwerk: WebwerkWidget,
   restart: RestartWidget,
   fhr: FhrCard,
+  money: MoneyWidget,
+  career: CareerWidget,
 };
 
 /** Sprungziele für die Tage-Kacheln */

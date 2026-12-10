@@ -397,6 +397,49 @@ const MIGRATIONS: string[] = [
   ALTER TABLE grade_courses ADD COLUMN area TEXT;
   ALTER TABLE grade_courses ADD COLUMN fhr_countable INTEGER NOT NULL DEFAULT 1;
   `,
+  // Geld (Kontostand, Sparziele), Praktikums-Bewerbungen und Projekt-Todos (Tiluvo, Webwerk, Praktikum, Leben)
+  `
+  CREATE TABLE savings_goals (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    title        TEXT NOT NULL,
+    emoji        TEXT NOT NULL DEFAULT '🎯',
+    target_cents INTEGER NOT NULL,
+    due_day      TEXT,
+    archived     INTEGER NOT NULL DEFAULT 0,
+    created_at   INTEGER NOT NULL
+  );
+  CREATE TABLE money_entries (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    day        TEXT NOT NULL,
+    kind       TEXT NOT NULL,             -- 'in' | 'out' | 'balance' (Kontostand abgleichen) | 'save' (für ein Ziel zurücklegen)
+    cents      INTEGER NOT NULL,
+    goal_id    INTEGER REFERENCES savings_goals(id) ON DELETE SET NULL,
+    note       TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX money_entries_day ON money_entries (day);
+  CREATE TABLE applications (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    company    TEXT NOT NULL,
+    role       TEXT,
+    status     TEXT NOT NULL DEFAULT 'idee',   -- idee → beworben → gespraech → zusage | absage
+    next_step  TEXT,
+    next_day   TEXT,
+    schulamt   TEXT NOT NULL DEFAULT 'offen',  -- offen | angefragt | anerkannt (Anerkennung fürs Praktikum)
+    url        TEXT,
+    note       TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE todos (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    project    TEXT NOT NULL,                  -- tiluvo | webwerk | praktikum | leben
+    title      TEXT NOT NULL,
+    due_day    TEXT,
+    done_at    INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export type DB = DatabaseSync;

@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Sprout,
   Target,
+  Wallet,
+  Rocket,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -35,6 +37,8 @@ import {
   loadPihole,
   loadReading,
   loadRestart,
+  loadMoney,
+  loadCareer,
   loadSettings,
   loadSpotify,
   loadUntis,
@@ -50,6 +54,7 @@ import { dayString, formatTime } from "@/lib/time";
 import { formatEuroCents } from "@/lib/restart";
 import { db } from "@/lib/db";
 import { getFhr } from "@/lib/fhr-store";
+import { euroCents } from "@/lib/money";
 import { euro } from "./webwerk-widget";
 
 /** Inhalt einer kompakten Kachel: Symbol + Titel, eine Kennzahl oder kurze Überschrift, eine Zeile Zusammenhang. */
@@ -269,6 +274,29 @@ const SUMMARIES: Record<WidgetId, () => Promise<Summary>> = {
       caption: failing.length ? failing[0].detail : s.levers[0]?.text ?? "Alle Regeln erfüllt",
       tone: s.level === "red" ? "critical" : s.level === "yellow" ? "warning" : "normal",
       captionTone: failing.length ? "critical" : "normal",
+    };
+  },
+  async money() {
+    const m = await loadMoney();
+    const base = { icon: Wallet, color: "var(--cat-habits)", title: "Geld" };
+    if (m.balanceCents === null) return { ...base, value: "–", caption: "Kontostand eintragen" };
+    const g = m.goals[0];
+    return {
+      ...base,
+      value: euroCents(m.balanceCents, 0),
+      caption: g ? `${g.emoji} ${Math.round(g.progress * 100)} % von ${euroCents(g.targetCents, 0)}${g.monthlyCents ? ` · ${euroCents(g.monthlyCents, 0)}/Monat` : ""}` : "Noch kein Sparziel",
+    };
+  },
+  async career() {
+    const { summary: s, openTodos } = await loadCareer();
+    const open = Object.values(openTodos).reduce((a, b) => a + b, 0);
+    return {
+      icon: Rocket,
+      color: "var(--cat-school)",
+      title: "Praktikum & Business",
+      value: String(s.counts.beworben + s.counts.gespraech),
+      unit: "Bewerbungen",
+      caption: s.upcoming[0] ? `${s.upcoming[0].company}: ${s.upcoming[0].nextStep ?? "nächster Schritt"}` : `${open} Todos offen`,
     };
   },
   async webwerk() {
